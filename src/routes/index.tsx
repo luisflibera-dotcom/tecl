@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
+import { restoreSgcSession, signInSgc, signOutSgc, type SgcRole } from "../lib/supabase-auth";
 import { Activity, AirVent, AlertTriangle, ArrowDownToLine, Bell, CalendarDays, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, ClipboardList, Clock3, Command, Gauge, LayoutDashboard, LogOut, Menu, Moon, Package, Plane, Search, Settings2, Shield, Sun, Users, Wallet, Wrench, X } from "lucide-react";
 
-type Role = "Gestor" | "Encarregado" | "Técnico" | "Consulta";
+type Role = SgcRole;
 const navigation = [
   { title: "VISÃO GERAL", items: [{ label: "Painel do Gestor", icon: LayoutDashboard }] },
   { title: "OPERAÇÕES", items: [{ label: "Empenhos e Materiais", icon: Wallet }, { label: "Chamados SAU", icon: ClipboardList }, { label: "Missões", icon: Plane }, { label: "Férias e Afastamentos", icon: CalendarDays }] },
@@ -32,7 +33,12 @@ function Crest({ compact = false }: { compact?: boolean }) {
 
 export default function Index() {
   const [authenticated, setAuthenticated] = useState(false);
-  const [role, setRole] = useState<Role>("Gestor");
+  const [authReady, setAuthReady] = useState(false);
+  const [authLoading, setAuthLoading] = useState(false);
+  const [authError, setAuthError] = useState("");
+  const [currentEmail, setCurrentEmail] = useState("");
+  const [currentName, setCurrentName] = useState("");
+  const [role, setRole] = useState<Role>("Consulta");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [active, setActive] = useState("Painel do Gestor");
@@ -40,17 +46,47 @@ export default function Index() {
   const [effects, setEffects] = useState(true);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [clock, setClock] = useState(formatTime());
-  const [lastActivity, setLastActivity] = useState(Date.now());
+
 
   useEffect(() => { const id = window.setInterval(() => setClock(formatTime()), 30000); return () => window.clearInterval(id); }, []);
   useEffect(() => {
-    if (!authenticated) return;
-    const touch = () => setLastActivity(Date.now());
-    window.addEventListener("pointerdown", touch);
-    window.addEventListener("keydown", touch);
-    const id = window.setInterval(() => { if (Date.now() - lastActivity > 15 * 60 * 1000) setAuthenticated(false); }, 30000);
-    return () => { window.removeEventListener("pointerdown", touch); window.removeEventListener("keydown", touch); window.clearInterval(id); };
-  }, [authenticated, lastActivity]);
+    let mounted = true;
+    restoreSgcSession().then(identity => {
+      if (!mounted || !identity) return;
+      setCurrentEmail(identity.email);
+      setCurrentName(identity.fullName);
+      setRole(identity.role);
+      setAuthenticated(true);
+    }).finally(() => { if (mounted) setAuthReady(true); });
+    return () => { mounted = false; };
+  }, []);
+
+  const handleLogin = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setAuthError("");
+    setAuthLoading(true);
+    try {
+      const identity = await signInSgc(email, password);
+      setCurrentEmail(identity.email);
+      setCurrentName(identity.fullName);
+      setRole(identity.role);
+      setAuthenticated(true);
+      setPassword("");
+    } catch (error) {
+      setAuthError(error instanceof Error ? error.message : "Falha ao autenticar. Tente novamente.");
+    } finally {
+      setAuthLoading(false);
+    }
+  };
+
+  const handleLogout = async () => {
+    await signOutSgc();
+    setAuthenticated(false);
+    setCurrentEmail("");
+    setCurrentName("");
+    setRole("Consulta");
+    setPassword("");
+  };
 
   const visibleNavigation = useMemo(() => navigation.map(group => ({ ...group, items: group.items.filter(item => role === "Gestor" || role === "Encarregado" || (role === "Técnico" && ["Painel do Gestor", "Chamados SAU", "Missões", "Férias e Afastamentos", "Equipamentos / PMOC"].includes(item.label)) || (role === "Consulta" && item.label !== "Configurações")) })).filter(group => group.items.length), [role]);
 
@@ -60,7 +96,7 @@ export default function Index() {
       <div className="login-top"><div className="brand-lockup"><Crest/><div><strong>CINDACTA III</strong><span>SEÇÃO DE SISTEMAS DE CLIMATIZAÇÃO</span></div></div><div className="secure-label"><span className="live-dot"/> AMBIENTE OPERACIONAL</div></div>
       <div className="login-content">
         <section className="login-copy"><div className="eyebrow"><span/> SISTEMA DE GESTÃO DA CLIMATIZAÇÃO</div><h1>Controle, disponibilidade<br/><em>e prontidão operacional.</em></h1><p>Plataforma integrada para gestão de recursos, manutenção e efetivo da Seção de Climatização do CINDACTA III.</p><div className="login-meta"><span><Shield size={15}/> ACESSO RESTRITO</span><span><Activity size={15}/> CONTROLE OPERACIONAL</span></div><div className="globe-wrap"><div className="globe"><div className="globe-lat lat-a"/><div className="globe-lat lat-b"/><div className="globe-long long-a"/><div className="globe-long long-b"/><div className="northeast-mark"/></div><div className="route route-a"/><div className="route route-b"/><span className="globe-caption">NORDESTE · BRASIL</span></div></section>
-        <section className="login-card"><div className="card-kicker">PORTAL DE ACESSO <span>SGC / 01</span></div><h2>Identificação</h2><p className="muted">Entre com suas credenciais institucionais.</p><form onSubmit={e => { e.preventDefault(); setAuthenticated(true); setLastActivity(Date.now()); }}><label htmlFor="email">E-MAIL INSTITUCIONAL</label><input id="email" type="email" placeholder="nome@fab.mil.br" value={email} onChange={e => setEmail(e.target.value)} required/><label htmlFor="password">SENHA</label><input id="password" type="password" placeholder="Digite sua senha" value={password} onChange={e => setPassword(e.target.value)} required/><div className="login-options"><label className="remember"><input type="checkbox"/> Manter conectado</label><span>SESSÃO PROTEGIDA</span></div><button className="primary-button" type="submit">Acessar sistema <ChevronRight size={17}/></button></form><div className="demo-note"><AlertTriangle size={15}/><span><b>Prévia demonstrativa.</b> Autenticação institucional será habilitada após configuração do provedor de identidade.</span></div><div className="login-footer"><span>SGC · CINDACTA III</span><span>VERSÃO 0.1.0</span></div></section>
+        <section className="login-card"><div className="card-kicker">PORTAL DE ACESSO <span>SGC / 01</span></div><h2>Identificação</h2><p className="muted">Entre com suas credenciais institucionais.</p><form onSubmit={handleLogin}><label htmlFor="email">E-MAIL INSTITUCIONAL</label><input id="email" type="email" placeholder="nome@fab.mil.br" value={email} onChange={e => setEmail(e.target.value)} required/><label htmlFor="password">SENHA</label><input id="password" type="password" placeholder="Digite sua senha" value={password} onChange={e => setPassword(e.target.value)} required/><div className="login-options"><label className="remember"><input type="checkbox"/> Manter conectado</label><span>SESSÃO PROTEGIDA</span></div>{authError && <div className="auth-error" role="alert">{authError}</div>}<button className="primary-button" type="submit" disabled={authLoading || !authReady}>{authLoading ? "Validando acesso..." : !authReady ? "Verificando sessão..." : "Acessar sistema"} <ChevronRight size={17}/></button></form><div className="demo-note"><Shield size={15}/><span><b>Acesso autenticado.</b> Credenciais e permissões validadas pelo Supabase do CINDACTA III.</span></div><div className="login-footer"><span>SGC · CINDACTA III</span><span>VERSÃO 0.1.0</span></div></section>
       </div>
       <div className="login-bottom"><span>DEPARTAMENTO DE CONTROLE DO ESPAÇO AÉREO</span><span>RECIFE · PE <i/> {clock}</span></div>
       <button className="login-theme" onClick={() => setDark(!dark)} aria-label="Alternar tema">{dark ? <Sun size={17}/> : <Moon size={17}/>}</button>
@@ -74,10 +110,10 @@ export default function Index() {
         <div className="sidebar-brand"><Crest compact/><div><b>CINDACTA III</b><span>SISTEMA DE CLIMATIZAÇÃO</span></div><button className="mobile-close" onClick={() => setMobileOpen(false)}><X size={18}/></button></div>
         <div className="system-label"><span className="live-dot"/> SISTEMA OPERACIONAL <span className="version">v0.1</span></div>
         <nav>{visibleNavigation.map(group => <div className="nav-group" key={group.title}><div className="nav-heading">{group.title}</div>{group.items.map(item => <button key={item.label} onClick={() => { setActive(item.label); setMobileOpen(false); }} className={`nav-item ${active === item.label ? "nav-active" : ""}`}><item.icon size={17}/><span>{item.label}</span>{item.label === "Chamados SAU" && <i className="nav-count">28</i>}</button>)}</div>)}</nav>
-        <div className="sidebar-bottom"><div className="support-card"><div className="support-icon"><Gauge size={18}/></div><div><b>Central de operação</b><span>Seção de Climatização</span></div><span className="online-dot"/></div><div className="user-row"><div className="user-avatar">LF</div><div className="user-info"><b>Usuário demonstração</b><span>{role} · CINDACTA III</span></div><button title="Encerrar sessão" onClick={() => setAuthenticated(false)}><LogOut size={17}/></button></div></div>
+        <div className="sidebar-bottom"><div className="support-card"><div className="support-icon"><Gauge size={18}/></div><div><b>Central de operação</b><span>Seção de Climatização</span></div><span className="online-dot"/></div><div className="user-row"><div className="user-avatar">LF</div><div className="user-info"><b>{currentName || currentEmail}</b><span>{role} · CINDACTA III</span></div><button title="Encerrar sessão" onClick={() => void handleLogout()}><LogOut size={17}/></button></div></div>
       </aside>
       <section className="main-area">
-        <header className="topbar"><div className="topbar-left"><button className="menu-trigger" onClick={() => setMobileOpen(true)}><Menu size={20}/></button><div className="breadcrumb">SGC <ChevronRight size={13}/> <b>{active}</b></div></div><div className="topbar-actions"><div className="clock-chip"><CalendarDays size={15}/><span>{formatDate()}</span><b>{clock}</b></div><button className="icon-button notification-button" aria-label="Notificações"><Bell size={18}/><i/></button><button className="icon-button" onClick={() => setDark(!dark)} aria-label="Alternar tema">{dark ? <Sun size={18}/> : <Moon size={18}/>}</button><div className="top-user"><div className="user-avatar">LF</div><div><b>Gestor SGC</b><span>{role}</span></div><ChevronDown size={14}/><select aria-label="Perfil de demonstração" value={role} onChange={e => setRole(e.target.value as Role)}><option>Gestor</option><option>Encarregado</option><option>Técnico</option><option>Consulta</option></select></div></div></header>
+        <header className="topbar"><div className="topbar-left"><button className="menu-trigger" onClick={() => setMobileOpen(true)}><Menu size={20}/></button><div className="breadcrumb">SGC <ChevronRight size={13}/> <b>{active}</b></div></div><div className="topbar-actions"><div className="clock-chip"><CalendarDays size={15}/><span>{formatDate()}</span><b>{clock}</b></div><button className="icon-button notification-button" aria-label="Notificações"><Bell size={18}/><i/></button><button className="icon-button" onClick={() => setDark(!dark)} aria-label="Alternar tema">{dark ? <Sun size={18}/> : <Moon size={18}/>}</button><div className="top-user"><div className="user-avatar">LF</div><div><b>{currentName || currentEmail}</b><span>{role}</span></div><ChevronDown size={14}/></div></div></header>
         <div className="page-content"><div className="page-heading"><div><div className="eyebrow"><span/> CENTRO DE CONTROLE · CINDACTA III</div><h1>{active === "Painel do Gestor" ? "Painel do Gestor" : active}</h1><p>Acompanhamento integrado da Seção de Sistemas de Climatização.</p></div><div className="heading-actions"><button className="outline-button" onClick={() => setEffects(!effects)}><Activity size={15}/>{effects ? "Desativar efeitos" : "Ativar efeitos"}</button><button className="primary-button compact-button"><ArrowDownToLine size={15}/> Exportar</button></div></div>
           <div className="demo-banner"><AlertTriangle size={16}/><span><b>DADOS FICTÍCIOS — AMBIENTE DE DEMONSTRAÇÃO.</b> Nenhuma informação operacional real está sendo exibida.</span><button onClick={() => window.alert("Os dados desta prévia são estáticos e fictícios. Não há registros persistidos para excluir.")}>Limpar demonstração</button></div>
           <div className="section-title"><span>INDICADORES OPERACIONAIS</span><small>ATUALIZAÇÃO SIMULADA · {clock}</small></div>
