@@ -1882,3 +1882,37 @@ button:disabled {
 .equipment-module .sau-table{min-width:900px}
 @media(max-width:900px){.equipment-filters{grid-template-columns:repeat(2,minmax(0,1fr))}.equipment-form-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.equipment-module .sau-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:560px){.equipment-filters,.equipment-form-grid{grid-template-columns:1fr}.equipment-wide{grid-column:auto}.equipment-module .sau-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.equipment-actions{width:100%}.equipment-actions button{flex:1}}
+
+
+/* Árvore hierárquica do parque de climatização */
+.equipment-tree-toolbar{display:flex;justify-content:space-between;align-items:center;gap:14px;padding:12px 15px;border:1px solid var(--line);border-radius:9px;background:var(--panel)}
+.equipment-tree-toolbar>div:first-child{display:grid;gap:4px}
+.equipment-tree-toolbar b{font:600 13px "Exo 2",sans-serif;color:var(--text)}
+.equipment-tree-toolbar span{font-size:10px;color:var(--muted)}
+.equipment-tree-toolbar>div:last-child{display:flex;gap:14px}
+.equipment-tree{display:grid;gap:10px}
+.equipment-tree-location{border:1px solid var(--line);border-radius:9px;background:var(--panel);overflow:hidden}
+.equipment-tree-node{width:100%;display:flex;align-items:center;gap:10px;text-align:left;border:0;background:transparent;color:var(--text);padding:12px 14px;cursor:pointer;min-height:48px}
+.equipment-tree-node:hover{background:color-mix(in srgb,var(--cyan) 7%,transparent)}
+.equipment-tree-node>span:first-child{font-size:17px;color:var(--cyan);width:16px;flex-shrink:0}
+.equipment-tree-node>b{font:600 12px "Exo 2",sans-serif}
+.equipment-tree-node>small{margin-left:auto;color:var(--muted);font-size:10px;white-space:nowrap}
+.equipment-tree-site{background:color-mix(in srgb,var(--cyan) 8%,var(--panel));min-height:58px}
+.equipment-tree-site>b{font-size:13px}
+.equipment-tree-children{margin-left:23px;padding-left:15px;border-left:1px solid var(--line)}
+.equipment-tree-area-node{border-bottom:1px solid color-mix(in srgb,var(--line) 65%,transparent)}
+.equipment-tree-category-node{padding-top:10px;padding-bottom:10px}
+.equipment-tree-leaves{margin:0 0 8px 25px;padding-left:17px;border-left:1px dashed var(--line)}
+.equipment-tree-leaf{display:flex;align-items:center;justify-content:space-between;gap:15px;padding:11px 13px;border-bottom:1px solid color-mix(in srgb,var(--line) 65%,transparent);background:color-mix(in srgb,var(--panel2) 45%,transparent)}
+.equipment-tree-leaf:last-child{border-bottom:0}
+.equipment-tree-leaf>div:first-child{display:grid;gap:5px;min-width:0}
+.equipment-tree-leaf b{font-size:11px;color:var(--text)}
+.equipment-tree-leaf small{font-size:9px;color:var(--muted);line-height:1.5;overflow-wrap:anywhere}
+.equipment-tree-leaf>div:last-child{display:flex;gap:10px;flex-shrink:0}
+.equipment-tree-empty{padding:12px 14px;color:var(--muted);font-size:10px}
+.equipment-best-view{position:fixed;inset:0;z-index:1000;overflow:auto;background:var(--background);padding:clamp(16px,3vw,38px);display:grid;align-content:start;gap:16px}
+.equipment-best-view .equipment-tree{max-width:1500px;width:100%;margin:0 auto}
+.equipment-best-view>.sau-toolbar,.equipment-best-view>.sau-stats,.equipment-best-view>.equipment-filters,.equipment-best-view>.equipment-tree-toolbar,.equipment-best-view>.equipment-form,.equipment-best-view>.mission-readonly,.equipment-best-view>.auth-error,.equipment-best-view>.mission-success{max-width:1500px;width:100%;margin-left:auto;margin-right:auto}
+.equipment-best-view .sau-toolbar{position:sticky;top:0;z-index:2;padding:12px 0;background:var(--background)}
+.equipment-best-view .equipment-tree-location{box-shadow:0 5px 20px rgba(0,0,0,.06)}
+@media(max-width:700px){.equipment-tree-toolbar{align-items:flex-start;flex-direction:column}.equipment-tree-leaf{align-items:flex-start;flex-direction:column}.equipment-tree-leaf>div:last-child{padding-left:2px}.equipment-tree-children{margin-left:12px;padding-left:9px}.equipment-tree-leaves{margin-left:10px;padding-left:9px}.equipment-tree-node{padding:10px}.equipment-tree-node>small{font-size:9px}.equipment-best-view{padding:12px}.equipment-best-view .sau-toolbar{position:static}}
