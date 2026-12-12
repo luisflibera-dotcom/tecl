@@ -1865,3 +1865,20 @@ button:disabled {
 .sau-status.pendente{color:#6da8ff;background:rgba(109,168,255,.12)}
 .sau-status.finalizado{color:#54c58b;background:rgba(84,197,139,.12)}
 @media(max-width:700px){.sau-toolbar{align-items:flex-start;flex-direction:column}.sau-stats{grid-template-columns:1fr}.sau-stat{grid-template-columns:1fr auto;align-items:center}.sau-stat small{grid-column:1/-1}.sau-import-controls{align-items:stretch;flex-direction:column}.sau-import-controls input{min-width:0;width:100%}.sau-import-controls button{width:100%;justify-content:center}}
+
+/* Inventário técnico TECL */
+.equipment-module{display:grid;gap:18px}
+.equipment-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.equipment-filters{display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) auto;gap:12px;align-items:end;padding:16px}
+.equipment-filters label,.equipment-field{display:grid;gap:6px;min-width:0}
+.equipment-filters label span,.equipment-field span{font-size:11px;font-weight:700;letter-spacing:.04em;color:var(--muted-foreground,#64748b);text-transform:uppercase}
+.equipment-filters input,.equipment-filters select,.equipment-field input,.equipment-field select,.equipment-field textarea{width:100%;min-height:40px;border:1px solid var(--border,#dbe2ea);border-radius:9px;background:var(--background,#fff);color:var(--foreground,#172033);padding:8px 10px;font:inherit;font-size:13px}
+.equipment-form{padding:18px;display:grid;gap:16px}
+.equipment-form-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.equipment-field textarea{min-height:76px;resize:vertical}
+.equipment-wide{grid-column:1/-1}
+.equipment-module .sau-stats{grid-template-columns:repeat(4,minmax(0,1fr))}
+.equipment-module .sau-stat{cursor:default}
+.equipment-module .sau-table{min-width:900px}
+@media(max-width:900px){.equipment-filters{grid-template-columns:repeat(2,minmax(0,1fr))}.equipment-form-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.equipment-module .sau-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){.equipment-filters,.equipment-form-grid{grid-template-columns:1fr}.equipment-wide{grid-column:auto}.equipment-module .sau-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.equipment-actions{width:100%}.equipment-actions button{flex:1}}
