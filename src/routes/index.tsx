@@ -235,7 +235,7 @@ const SUPABASE_URL = import.meta.env["VITE_SUPABASE_URL"] || "https://vzpzvohoch
 const SUPABASE_KEY = import.meta.env["VITE_SUPABASE_PUBLISHABLE_KEY"] || "sb_publishable_xBklysne1MEmJSzSeusE_w_00fAYDt0";
 
 function getMissionSession() {
-  for ( (const kind of ["localStorage", "sessionStorage"] as const) ) {
+  for (const kind of ["localStorage", "sessionStorage"] as const) {
     const raw = window[kind].getItem("sgc-cin-data-auth-v1");
     if (!raw) continue;
     try {
