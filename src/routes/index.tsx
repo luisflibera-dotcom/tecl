@@ -312,7 +312,7 @@ function EquipmentModule({role}:{role:SgcIdentity["role"]}) {
  const reset=()=>{setForm(emptyEquipment);setEditing(null);setShowForm(false);};
  const save=async(e:FormEvent<HTMLFormElement>)=>{e.preventDefault();setSaving(true);setError("");setNotice("");try{
   if(!form.location_id)throw new Error("Selecione a localidade.");
-  const payload={...form,capacity:form.capacity?Number(form.capacity):null,quantity:Number(form.quantity),installation_date:form.installation_date||null,manufacturer:form.manufacturer||null,model:form.model||null,asset_tag:form.asset_tag||null,serial_number:form.serial_number||null,served_area:form.served_area||null,detailed_location:form.detailed_location||null,voltage:form.voltage||null,notes:form.notes||null,updated_by:getMissionSession().user?.id};
+  const currentUser=getMissionSession().user?.id;const payload={...form,capacity:form.capacity?Number(form.capacity):null,quantity:Number(form.quantity),installation_date:form.installation_date||null,manufacturer:form.manufacturer||null,model:form.model||null,asset_tag:form.asset_tag||null,serial_number:form.serial_number||null,served_area:form.served_area||null,detailed_location:form.detailed_location||null,voltage:form.voltage||null,notes:form.notes||null,created_by:editing?undefined:currentUser,updated_by:currentUser};
   await missionRequest(editing?"climate_equipment?id=eq."+editing:"climate_equipment",{method:editing?"PATCH":"POST",headers:{Prefer:"return=minimal"},body:JSON.stringify(payload)});
   setNotice(editing?"Equipamento atualizado.":"Equipamento cadastrado.");reset();setRefresh(v=>v+1);
  }catch(e){setError(e instanceof Error?e.message:"Não foi possível salvar o equipamento.");}finally{setSaving(false);}};
