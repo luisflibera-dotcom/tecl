@@ -98,6 +98,11 @@ const navigation: NavigationGroup[] = [
         description: "Cadastro de equipamentos e acompanhamento do PMOC.",
       },
       {
+        label: "Parque de Equipamentos",
+        icon: Database,
+        description: "Inventário e consulta de equipamentos por DTCEA, EACEA e sede.",
+      },
+      {
         label: "Equipe e Capacitação",
         icon: Users,
         description: "Gestão da equipe, treinamentos e certificações.",
@@ -270,6 +275,70 @@ function SauModule({role}:{role:SgcIdentity["role"]}) {
   <div className="sau-list-heading"><h3>{filter==="todos"?"Chamados importados":"Chamados — "+filter}</h3><span>{visible.length} registro(s)</span><button type="button" className="text-link" onClick={()=>setFilter("todos")}>Limpar filtro</button></div>
   {loading?<div className="panel"><EmptyState title="Carregando chamados" description="Consultando os registros importados do SAU."/></div>:visible.length===0?<div className="panel"><EmptyState title="Nenhum chamado disponível" description={tickets.length===0?(canImport?"Importe um CSV do SAU para preencher o painel. Nenhum dado demonstrativo é exibido.":"Ainda não há chamados importados para consulta."):"Não há chamados nesta situação."}/></div>:<div className="sau-table-wrap"><table className="sau-table"><thead><tr><th>Protocolo</th><th>Assunto</th><th>Unidade / Solicitante</th><th>Abertura</th><th>Status</th><th>Responsável</th></tr></thead><tbody>{visible.map(t=><tr key={t.id}><td>{t.ticket_number}</td><td><b>{t.subject}</b>{t.description&&<small>{t.description}</small>}</td><td>{t.unit||"—"}<small>{t.requester||"—"}</small></td><td>{dateLabel(t.opened_at)}</td><td><span className={"sau-status "+t.status}>{t.status==="finalizado"?"Finalizado":t.status==="pendente"?"Pendente":"Aberto"}</span></td><td>{t.assigned_to||"—"}</td></tr>)}</tbody></table></div>}
   {!canImport&&<p className="mission-readonly">Perfil de consulta: somente Gestor e Encarregado podem importar ou atualizar chamados.</p>}
+ </section>;
+}
+
+
+type EquipmentLocation = { id:string; code:string; name:string; location_type:"SEDE"|"DTCEA"|"EACEA"; city:string|null; state:string|null; active:boolean };
+type ClimateEquipment = { id:string; location_id:string; category:string; manufacturer:string|null; model:string|null; capacity:number|null; capacity_unit:string|null; quantity:number; asset_tag:string|null; serial_number:string|null; served_area:string|null; detailed_location:string|null; refrigerant:string|null; voltage:string|null; installation_date:string|null; operational_status:string; notes:string|null };
+const emptyEquipment = { location_id:"", category:"Split", manufacturer:"", model:"", capacity:"", capacity_unit:"BTU/h", quantity:"1", asset_tag:"", serial_number:"", served_area:"", detailed_location:"", refrigerant:"Não aplicável", voltage:"", installation_date:"", operational_status:"Operacional", notes:"" };
+function EquipmentModule({role}:{role:SgcIdentity["role"]}) {
+ const canManage=role==="Gestor"||role==="Encarregado";
+ const [locations,setLocations]=useState<EquipmentLocation[]>([]);
+ const [items,setItems]=useState<ClimateEquipment[]>([]);
+ const [selected,setSelected]=useState("todos");
+ const [category,setCategory]=useState("todos");
+ const [status,setStatus]=useState("todos");
+ const [search,setSearch]=useState("");
+ const [form,setForm]=useState<typeof emptyEquipment>(emptyEquipment);
+ const [editing,setEditing]=useState<string|null>(null);
+ const [showForm,setShowForm]=useState(false);
+ const [loading,setLoading]=useState(true);
+ const [saving,setSaving]=useState(false);
+ const [error,setError]=useState("");
+ const [notice,setNotice]=useState("");
+ const [refresh,setRefresh]=useState(0);
+ const load=async()=>{setLoading(true);setError("");try{
+  const [lr,er]=await Promise.all([
+   missionRequest("equipment_locations?select=id,code,name,location_type,city,state,active&active=eq.true&order=location_type,code"),
+   missionRequest("climate_equipment?select=*&order=category,manufacturer,model")
+  ]);
+  setLocations(await lr.json() as EquipmentLocation[]);setItems(await er.json() as ClimateEquipment[]);
+ }catch(e){setError(e instanceof Error?e.message:"Falha ao consultar inventário.");}finally{setLoading(false);}};
+ useEffect(()=>{void load();},[refresh]);
+ const visible=items.filter(x=>(selected==="todos"||x.location_id===selected)&&(category==="todos"||x.category===category)&&(status==="todos"||x.operational_status===status)&&[x.category,x.manufacturer,x.model,x.asset_tag,x.serial_number,x.served_area,x.detailed_location].some(v=>(v||"").toLocaleLowerCase("pt-BR").includes(search.toLocaleLowerCase("pt-BR"))));
+ const total=items.reduce((n,x)=>n+x.quantity,0),operational=items.filter(x=>x.operational_status==="Operacional").reduce((n,x)=>n+x.quantity,0),maintenance=items.filter(x=>x.operational_status==="Em manutenção").reduce((n,x)=>n+x.quantity,0),down=items.filter(x=>["Inoperante","Baixado"].includes(x.operational_status)).reduce((n,x)=>n+x.quantity,0);
+ const locationName=(id:string)=>locations.find(l=>l.id===id)?.code||"Local não identificado";
+ const reset=()=>{setForm(emptyEquipment);setEditing(null);setShowForm(false);};
+ const save=async(e:FormEvent<HTMLFormElement>)=>{e.preventDefault();setSaving(true);setError("");setNotice("");try{
+  if(!form.location_id)throw new Error("Selecione a localidade.");
+  const payload={...form,capacity:form.capacity?Number(form.capacity):null,quantity:Number(form.quantity),installation_date:form.installation_date||null,manufacturer:form.manufacturer||null,model:form.model||null,asset_tag:form.asset_tag||null,serial_number:form.serial_number||null,served_area:form.served_area||null,detailed_location:form.detailed_location||null,voltage:form.voltage||null,notes:form.notes||null,updated_by:getMissionSession().user?.id};
+  await missionRequest(editing?"climate_equipment?id=eq."+editing:"climate_equipment",{method:editing?"PATCH":"POST",headers:{Prefer:"return=minimal"},body:JSON.stringify(payload)});
+  setNotice(editing?"Equipamento atualizado.":"Equipamento cadastrado.");reset();setRefresh(v=>v+1);
+ }catch(e){setError(e instanceof Error?e.message:"Não foi possível salvar o equipamento.");}finally{setSaving(false);}};
+ const edit=(x:ClimateEquipment)=>{setEditing(x.id);setForm({location_id:x.location_id,category:x.category,manufacturer:x.manufacturer||"",model:x.model||"",capacity:x.capacity?.toString()||"",capacity_unit:x.capacity_unit||"BTU/h",quantity:String(x.quantity),asset_tag:x.asset_tag||"",serial_number:x.serial_number||"",served_area:x.served_area||"",detailed_location:x.detailed_location||"",refrigerant:x.refrigerant||"Não aplicável",voltage:x.voltage||"",installation_date:x.installation_date||"",operational_status:x.operational_status,notes:x.notes||""});setShowForm(true);};
+ const remove=async(x:ClimateEquipment)=>{if(!window.confirm("Excluir este equipamento do inventário?"))return;try{await missionRequest("climate_equipment?id=eq."+x.id,{method:"DELETE"});setNotice("Equipamento excluído.");setRefresh(v=>v+1);}catch(e){setError(e instanceof Error?e.message:"Falha ao excluir.");}};
+ const exportCsv=()=>{const cols=["Local","Categoria","Fabricante","Modelo","Capacidade","Unidade","Quantidade","Patrimônio","Série","Ambiente","Localização","Fluido","Tensão","Instalação","Situação","Observações"];const rows=visible.map(x=>[locationName(x.location_id),x.category,x.manufacturer,x.model,x.capacity,x.capacity_unit,x.quantity,x.asset_tag,x.serial_number,x.served_area,x.detailed_location,x.refrigerant,x.voltage,x.installation_date,x.operational_status,x.notes]);const csv=[cols,...rows].map(r=>r.map(v=>'"'+String(v??"").replace(/"/g,'""')+'"').join(";")).join("\\r\\n");const url=URL.createObjectURL(new Blob(["\\uFEFF"+csv],{type:"text/csv;charset=utf-8"}));const a=document.createElement("a");a.href=url;a.download="inventario_climatizacao.csv";a.click();URL.revokeObjectURL(url);};
+ const field=(label:string,key:keyof typeof emptyEquipment,placeholder="")=><label className="equipment-field"><span>{label}</span><input value={form[key]} placeholder={placeholder} onChange={e=>setForm(v=>({...v,[key]:e.target.value}))}/></label>;
+ return <section className="equipment-module">
+  <div className="sau-toolbar"><div><h2>Parque de equipamentos de climatização</h2><p>Inventário por localidade — DTCEAs, EACEAs e sede do CINDACTA III.</p></div><div className="equipment-actions"><button className="outline-button" onClick={()=>setRefresh(v=>v+1)} disabled={loading}><RefreshCw size={15}/> Atualizar</button>{canManage&&<button className="primary-button" onClick={()=>{setForm({...emptyEquipment,location_id:selected==="todos"?"":selected});setEditing(null);setShowForm(true);}}><Plus size={15}/> Novo equipamento</button>}</div></div>
+  <div className="sau-stats"><div className="sau-stat"><span>UNIDADES NO INVENTÁRIO</span><strong>{loading?"—":total}</strong><small>Quantidade física cadastrada</small></div><div className="sau-stat done"><span>OPERACIONAIS</span><strong>{loading?"—":operational}</strong><small>Em funcionamento</small></div><div className="sau-stat pending"><span>EM MANUTENÇÃO</span><strong>{loading?"—":maintenance}</strong><small>Intervenção em andamento</small></div><div className="sau-stat open"><span>INOPERANTES / BAIXADOS</span><strong>{loading?"—":down}</strong><small>Fora de operação</small></div></div>
+  {error&&<div className="auth-error mission-error" role="alert">{error}</div>}{notice&&<div className="mission-success" role="status">{notice}</div>}
+  <div className="panel equipment-filters"><label><span>Localidade</span><select value={selected} onChange={e=>setSelected(e.target.value)}><option value="todos">Todas as localidades</option>{locations.map(l=><option key={l.id} value={l.id}>{l.code} — {l.name}</option>)}</select></label><label><span>Categoria</span><select value={category} onChange={e=>setCategory(e.target.value)}><option value="todos">Todas</option>{["Split","Splitão","Piso-Teto","ACJ","Chiller","Fan Coil","Self-contained","Outro"].map(v=><option key={v}>{v}</option>)}</select></label><label><span>Situação</span><select value={status} onChange={e=>setStatus(e.target.value)}><option value="todos">Todas</option>{["Operacional","Operacional com restrição","Em manutenção","Inoperante","Baixado"].map(v=><option key={v}>{v}</option>)}</select></label><label><span>Busca</span><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Modelo, patrimônio, ambiente..."/></label><button className="outline-button" type="button" onClick={exportCsv}>Exportar CSV</button></div>
+  {showForm&&canManage&&<form className="panel equipment-form" onSubmit={save}><div className="sau-list-heading"><h3>{editing?"Editar equipamento":"Cadastrar equipamento"}</h3><button type="button" className="text-link" onClick={reset}>Fechar</button></div><div className="equipment-form-grid">
+   <label className="equipment-field"><span>Localidade *</span><select required value={form.location_id} onChange={e=>setForm(v=>({...v,location_id:e.target.value}))}><option value="">Selecione...</option>{locations.map(l=><option key={l.id} value={l.id}>{l.code}</option>)}</select></label>
+   <label className="equipment-field"><span>Categoria *</span><select value={form.category} onChange={e=>setForm(v=>({...v,category:e.target.value}))}>{["Split","Splitão","Piso-Teto","ACJ","Chiller","Fan Coil","Self-contained","Outro"].map(v=><option key={v}>{v}</option>)}</select></label>
+   {field("Fabricante","manufacturer")}{field("Modelo","model")}{field("Capacidade","capacity","Ex.: 60000") }
+   <label className="equipment-field"><span>Unidade</span><select value={form.capacity_unit} onChange={e=>setForm(v=>({...v,capacity_unit:e.target.value}))}><option>BTU/h</option><option>TR</option></select></label>
+   {field("Quantidade *","quantity","1")}{field("Patrimônio","asset_tag")}{field("Número de série","serial_number")}{field("Ambiente atendido","served_area")}{field("Localização detalhada","detailed_location")}
+   <label className="equipment-field"><span>Fluido refrigerante</span><select value={form.refrigerant} onChange={e=>setForm(v=>({...v,refrigerant:e.target.value}))}>{["Não aplicável","R22","R32","R410A","R134a","Outro"].map(v=><option key={v}>{v}</option>)}</select></label>
+   {field("Tensão","voltage")}<label className="equipment-field"><span>Data de instalação</span><input type="date" value={form.installation_date} onChange={e=>setForm(v=>({...v,installation_date:e.target.value}))}/></label>
+   <label className="equipment-field"><span>Situação operacional</span><select value={form.operational_status} onChange={e=>setForm(v=>({...v,operational_status:e.target.value}))}>{["Operacional","Operacional com restrição","Em manutenção","Inoperante","Baixado"].map(v=><option key={v}>{v}</option>)}</select></label>
+   <label className="equipment-field equipment-wide"><span>Observações</span><textarea value={form.notes} onChange={e=>setForm(v=>({...v,notes:e.target.value}))}/></label>
+  </div><div className="equipment-actions"><button className="primary-button" disabled={saving}>{saving?"Salvando...":"Salvar equipamento"}</button><button type="button" className="outline-button" onClick={reset}>Cancelar</button></div></form>}
+  <div className="sau-list-heading"><h3>{selected==="todos"?"Equipamentos cadastrados": "Equipamentos — "+locationName(selected)}</h3><span>{visible.reduce((n,x)=>n+x.quantity,0)} unidade(s) · {visible.length} registro(s)</span></div>
+  {loading?<div className="panel"><EmptyState title="Carregando inventário" description="Consultando os equipamentos no banco de dados."/></div>:visible.length===0?<div className="panel"><EmptyState title="Nenhum equipamento cadastrado" description="Não há equipamentos registrados com os filtros selecionados. O inventário não contém dados presumidos."/></div>:<div className="sau-table-wrap"><table className="sau-table"><thead><tr><th>Local</th><th>Equipamento</th><th>Capacidade</th><th>Quantidade</th><th>Patrimônio / Série</th><th>Ambiente</th><th>Situação</th>{canManage&&<th>Ações</th>}</tr></thead><tbody>{visible.map(x=><tr key={x.id}><td>{locationName(x.location_id)}</td><td><b>{x.category}</b><small>{[x.manufacturer,x.model].filter(Boolean).join(" · ")||"Sem fabricante/modelo"}</small></td><td>{x.capacity?x.capacity.toLocaleString("pt-BR")+" "+x.capacity_unit:"—"}</td><td>{x.quantity}</td><td>{x.asset_tag||"—"}<small>{x.serial_number||""}</small></td><td>{x.served_area||x.detailed_location||"—"}</td><td><span className={"sau-status "+(x.operational_status==="Operacional"?"finalizado":x.operational_status==="Em manutenção"?"pendente":"aberto")}>{x.operational_status}</span></td>{canManage&&<td><button className="text-link" onClick={()=>edit(x)}>Editar</button> <button className="text-link" onClick={()=>void remove(x)}>Excluir</button></td>}</tr>)}</tbody></table></div>}
+  <p className="mission-readonly">{canManage?"Gestor e Encarregado podem cadastrar, editar e excluir.":"Perfil de consulta: alterações restritas ao Gestor e Encarregado."} Os 12 DTCEAs foram pré-cadastrados conforme relação do DECEA; as EACEAs são cadastros operacionais TECL ajustáveis pelo gestor.</p>
  </section>;
 }
 
@@ -884,6 +953,8 @@ export function Index() {
             <MissionsModule role={identity.role} />
           ) : active === "Chamados SAU" ? (
             <SauModule role={identity.role} />
+          ) : active === "Parque de Equipamentos" ? (
+            <EquipmentModule role={identity.role} />
           ) : activeItem ? (
             <ModuleUnavailable item={activeItem} onBack={() => setActive(DASHBOARD_LABEL)} />
           ) : (
