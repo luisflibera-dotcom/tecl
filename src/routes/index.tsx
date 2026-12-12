@@ -826,7 +826,9 @@ export function Index() {
             </div>
           )}
 
-          {activeItem ? (
+          {active === "Missões" ? (
+            <MissionsModule role={identity.role} />
+          ) : activeItem ? (
             <ModuleUnavailable item={activeItem} onBack={() => setActive(DASHBOARD_LABEL)} />
           ) : (
             <>
