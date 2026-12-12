@@ -17,6 +17,8 @@ import {
   Moon,
   Package,
   Plane,
+  Plus,
+  RefreshCw,
   Settings2,
   ShieldCheck,
   Sun,
@@ -212,6 +214,165 @@ function ModuleUnavailable({ item, onBack }: { item: ModuleItem; onBack: () => v
       <button className="outline-button module-back" type="button" onClick={onBack}>
         Voltar ao painel
       </button>
+    </section>
+  );
+}
+
+
+type Mission = {
+  id: string;
+  title: string;
+  destination: string;
+  purpose: string;
+  start_date: string;
+  end_date: string;
+  personnel: string[];
+  status: "planejada" | "em_andamento" | "concluida" | "cancelada";
+  notes: string | null;
+};
+
+const SUPABASE_URL = import.meta.env["VITE_SUPABASE_URL"] || "https://vzpzvohochefsmkkkkda.supabase.co";
+const SUPABASE_KEY = import.meta.env["VITE_SUPABASE_PUBLISHABLE_KEY"] || "sb_publishable_xBklysne1MEmJSzSeusE_w_00fAYDt0";
+
+function getMissionSession() {
+  for ( (const kind of ["localStorage", "sessionStorage"] as const) ) {
+    const raw = window[kind].getItem("sgc-cin-data-auth-v1");
+    if (!raw) continue;
+    try {
+      const session = JSON.parse(raw) as { access_token?: string; user?: { id?: string } };
+      if (session.access_token && session.user?.id) return session;
+    } catch { /* Sessão inválida: a autenticação principal fará a validação. */ }
+  }
+  throw new Error("Sessão não encontrada. Entre novamente no sistema.");
+}
+
+async function missionRequest(path: string, init: RequestInit = {}) {
+  const session = getMissionSession();
+  const response = await fetch(`${SUPABASE_URL}/rest/v1/${path}`, {
+    ...init,
+    headers: {
+      apikey: SUPABASE_KEY,
+      Authorization: `Bearer ${session.access_token}`,
+      "Content-Type": "application/json",
+      ...(init.headers || {}),
+    },
+  });
+  if (!response.ok) {
+    const payload = await response.json().catch(() => ({})) as { message?: string; details?: string };
+    throw new Error(payload.message || payload.details || "Não foi possível acessar os registros de missões.");
+  }
+  return response;
+}
+
+function MissionsModule({ role }: { role: SgcIdentity["role"] }) {
+  const canManage = role === "Gestor" || role === "Encarregado";
+  const [missions, setMissions] = useState<Mission[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [showForm, setShowForm] = useState(false);
+  const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
+  const [title, setTitle] = useState("");
+  const [destination, setDestination] = useState("");
+  const [purpose, setPurpose] = useState("");
+  const [startDate, setStartDate] = useState("");
+  const [endDate, setEndDate] = useState("");
+  const [personnel, setPersonnel] = useState("");
+  const [notes, setNotes] = useState("");
+
+  const loadMissions = async () => {
+    setLoading(true);
+    setError("");
+    try {
+      const response = await missionRequest("missions?select=id,title,destination,purpose,start_date,end_date,personnel,status,notes&order=start_date.desc");
+      setMissions(await response.json() as Mission[]);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Falha ao carregar missões.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => { void loadMissions(); }, []);
+
+  const submitMission = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setError("");
+    setSuccess("");
+    if (endDate < startDate) {
+      setError("A data de término não pode ser anterior à data de início.");
+      return;
+    }
+    setSaving(true);
+    try {
+      const session = getMissionSession();
+      const response = await missionRequest("missions", {
+        method: "POST",
+        headers: { Prefer: "return=minimal" },
+        body: JSON.stringify({
+          title: title.trim(),
+          destination: destination.trim(),
+          purpose: purpose.trim(),
+          start_date: startDate,
+          end_date: endDate,
+          personnel: personnel.split(/[;,\\n]/).map((name) => name.trim()).filter(Boolean),
+          notes: notes.trim() || null,
+          created_by: session.user?.id,
+        }),
+      });
+      if (response.status !== 201 && response.status !== 204) throw new Error("O registro não foi confirmado pelo banco de dados.");
+      setTitle(""); setDestination(""); setPurpose(""); setStartDate(""); setEndDate(""); setPersonnel(""); setNotes("");
+      setShowForm(false);
+      setSuccess("Missão cadastrada com sucesso.");
+      await loadMissions();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Não foi possível cadastrar a missão.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const statusLabel: Record<Mission["status"], string> = {
+    planejada: "Planejada", em_andamento: "Em andamento", concluida: "Concluída", cancelada: "Cancelada",
+  };
+
+  return (
+    <section className="missions-module" aria-labelledby="missions-title">
+      <div className="missions-toolbar">
+        <div><h2 id="missions-title">Missões cadastradas</h2><p>Registre e acompanhe os deslocamentos e atividades externas da equipe TECL.</p></div>
+        <div className="missions-actions">
+          <button className="outline-button" type="button" onClick={() => void loadMissions()} disabled={loading}><RefreshCw size={15}/> Atualizar</button>
+          {canManage && <button className="primary-button mission-add" type="button" onClick={() => { setShowForm((v) => !v); setError(""); }}><Plus size={16}/> Cadastrar missão</button>}
+        </div>
+      </div>
+      {success && <div className="mission-success" role="status">{success}</div>}
+      {error && <div className="auth-error mission-error" role="alert">{error}</div>}
+      {showForm && canManage && (
+        <form className="panel mission-form" onSubmit={submitMission}>
+          <div className="mission-form-heading"><h3>Nova missão</h3><span>Campos obrigatórios marcados com *</span></div>
+          <div className="mission-form-grid">
+            <label>Título da missão *<input required maxLength={120} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Ex.: Manutenção no DTCEA-MO"/></label>
+            <label>Local / Destino *<input required maxLength={160} value={destination} onChange={(e) => setDestination(e.target.value)} placeholder="Cidade, unidade ou destacamento"/></label>
+            <label className="mission-wide">Finalidade / Atividade *<textarea required maxLength={2000} rows={3} value={purpose} onChange={(e) => setPurpose(e.target.value)} placeholder="Descreva o objetivo e as atividades previstas."/></label>
+            <label>Data de início *<input required type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)}/></label>
+            <label>Data de término *<input required type="date" min={startDate || undefined} value={endDate} onChange={(e) => setEndDate(e.target.value)}/></label>
+            <label className="mission-wide">Militares / Integrantes (separar por vírgula)<input value={personnel} onChange={(e) => setPersonnel(e.target.value)} placeholder="Nome completo, Nome completo"/></label>
+            <label className="mission-wide">Observações<textarea rows={2} maxLength={2000} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Informações complementares (opcional)."/></label>
+          </div>
+          <div className="mission-form-actions"><button className="outline-button" type="button" onClick={() => setShowForm(false)}>Cancelar</button><button className="primary-button" type="submit" disabled={saving}>{saving ? "Salvando..." : "Salvar missão"}</button></div>
+        </form>
+      )}
+      {loading ? <div className="panel"><EmptyState title="Carregando missões" description="Consultando os registros no banco de dados."/></div>
+      : missions.length === 0 ? <div className="panel"><EmptyState title="Nenhuma missão cadastrada" description={canManage ? "Use o botão “Cadastrar missão” para registrar a primeira missão da equipe." : "Ainda não há missões registradas para consulta."}/></div>
+      : <div className="missions-list">{missions.map((mission) => (
+        <article className="panel mission-card" key={mission.id}>
+          <div className="mission-card-top"><div><span className="mission-status">{statusLabel[mission.status]}</span><h3>{mission.title}</h3></div><span className="mission-period">{new Intl.DateTimeFormat("pt-BR", {timeZone:"UTC"}).format(new Date(mission.start_date + "T12:00:00"))} – {new Intl.DateTimeFormat("pt-BR", {timeZone:"UTC"}).format(new Date(mission.end_date + "T12:00:00"))}</span></div>
+          <p className="mission-destination">{mission.destination}</p><p>{mission.purpose}</p>
+          {mission.personnel.length > 0 && <div className="mission-detail"><b>Efetivo:</b> {mission.personnel.join(", ")}</div>}
+          {mission.notes && <div className="mission-detail"><b>Observações:</b> {mission.notes}</div>}
+        </article>
+      ))}</div>}
+      {!canManage && <p className="mission-readonly">Perfil de consulta: somente usuários Gestor e Encarregado podem cadastrar missões.</p>}
     </section>
   );
 }
