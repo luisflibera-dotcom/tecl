@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { restoreSgcSession, signInSgc, signOutSgc, type SgcRole } from "../lib/supabase-auth";
 import { Activity, AirVent, AlertTriangle, ArrowDownToLine, Bell, CalendarDays, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, ClipboardList, Clock3, Command, Gauge, LayoutDashboard, LogOut, Menu, Moon, Package, Plane, Search, Settings2, Shield, Sun, Users, Wallet, Wrench, X } from "lucide-react";
 
@@ -61,7 +61,26 @@ export default function Index() {
     return () => { mounted = false; };
   }, []);
 
-  const handleLogin = async (event: React.FormEvent<HTMLFormElement>) => {
+  useEffect(() => {
+    if (!authenticated) return;
+    const id = window.setInterval(() => {
+      restoreSgcSession().then(identity => {
+        if (!identity) {
+          setAuthenticated(false);
+          setCurrentEmail("");
+          setCurrentName("");
+          setRole("Consulta");
+          return;
+        }
+        setCurrentEmail(identity.email);
+        setCurrentName(identity.fullName);
+        setRole(identity.role);
+      });
+    }, 5 * 60 * 1000);
+    return () => window.clearInterval(id);
+  }, [authenticated]);
+
+  const handleLogin = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setAuthError("");
     setAuthLoading(true);
