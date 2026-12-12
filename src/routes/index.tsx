@@ -219,6 +219,60 @@ function ModuleUnavailable({ item, onBack }: { item: ModuleItem; onBack: () => v
 }
 
 
+
+type SauStatus = "aberto" | "pendente" | "finalizado";
+type SauTicket = { id:string; ticket_number:string; opened_at:string|null; requester:string|null; unit:string|null; subject:string; description:string|null; status:SauStatus; priority:string|null; assigned_to:string|null; finalized_at:string|null };
+const sauAliases: Record<string,string[]> = {
+ ticket_number:["numero","numero do chamado","n chamado","chamado","protocolo","ticket","ticket id","id"],
+ opened_at:["data de abertura","abertura","criado em","created at"],
+ requester:["solicitante","requisitante","usuario","nome solicitante"],
+ unit:["unidade","om","organizacao","localidade","setor"],
+ subject:["assunto","titulo","resumo","servico"],
+ description:["descricao","detalhamento","observacao","observacoes"],
+ status:["status","situacao","estado"], priority:["prioridade","criticidade"],
+ assigned_to:["responsavel","tecnico","atribuido a","executor"],
+ finalized_at:["data de conclusao","data de fechamento","finalizado em","encerrado em"]
+};
+function sauNorm(v:string){return v.replace(/^\uFEFF/,"").trim().toLocaleLowerCase("pt-BR").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[_-]+/g," ").replace(/\s+/g," ");}
+function sauParseCsv(input:string):string[][] {
+ const first=input.split(/\r?\n/,1)[0]||"", sep=(first.match(/;/g)||[]).length>(first.match(/,/g)||[]).length?";":",";
+ const rows:string[][]=[]; let row:string[]=[], cell="", quote=false;
+ for(let i=0;i<input.length;i++){const ch=input[i]; if(ch==='"'){if(quote&&input[i+1]==='"'){cell+='"';i++;}else quote=!quote;}
+ else if(ch===sep&&!quote){row.push(cell.trim());cell="";}
+ else if((ch==="\n"||ch==="\r")&&!quote){if(ch==="\r"&&input[i+1]==="\n")i++;row.push(cell.trim());cell="";if(row.some(x=>x))rows.push(row);row=[];}
+ else cell+=ch;}
+ row.push(cell.trim());if(row.some(x=>x))rows.push(row);return rows;
+}
+function sauDate(v:string):string|null {if(!v.trim())return null;const m=v.trim().match(/^(\d{2})\/(\d{2})\/(\d{4})(?:\s+(\d{2}):(\d{2})(?::(\d{2}))?)?$/);const raw=m?m[3]+"-"+m[2]+"-"+m[1]+"T"+(m[4]||"00")+":"+(m[5]||"00")+":"+(m[6]||"00")+"-03:00":v.trim();const d=new Date(raw);return Number.isNaN(d.getTime())?null:d.toISOString();}
+function sauStatus(v:string):SauStatus {const s=sauNorm(v);if(/conclu|finaliz|resolvid|fechad|encerrad/.test(s))return "finalizado";if(/penden|aguard|espera|analise|andamento parcial/.test(s))return "pendente";return "aberto";}
+function SauModule({role}:{role:SgcIdentity["role"]}) {
+ const canImport=role==="Gestor"||role==="Encarregado";
+ const [tickets,setTickets]=useState<SauTicket[]>([]),[loading,setLoading]=useState(true),[importing,setImporting]=useState(false),[error,setError]=useState(""),[notice,setNotice]=useState(""),[filter,setFilter]=useState<"todos"|SauStatus>("todos"),[refresh,setRefresh]=useState(0);
+ useEffect(()=>{let live=true;setLoading(true);setError("");missionRequest("sau_tickets?select=id,ticket_number,opened_at,requester,unit,subject,description,status,priority,assigned_to,finalized_at&order=opened_at.desc.nullslast&limit=2000").then(r=>r.json()).then((data:SauTicket[])=>{if(live)setTickets(data);}).catch((e:unknown)=>{if(live)setError(e instanceof Error?e.message:"Falha ao carregar chamados SAU.");}).finally(()=>{if(live)setLoading(false);});return()=>{live=false;};},[refresh]);
+ const importCsv=async(event:FormEvent<HTMLFormElement>)=>{event.preventDefault();const input=event.currentTarget.elements.namedItem("sau-csv") as HTMLInputElement|null,file=input?.files?.[0];if(!file){setError("Selecione um arquivo CSV.");return;}setImporting(true);setError("");setNotice("");
+ try{const rows=sauParseCsv(await file.text());if(rows.length<2)throw new Error("O CSV está vazio ou contém apenas o cabeçalho.");const heads=rows[0].map(sauNorm),cols:Record<string,number>={};for(const [field,aliases] of Object.entries(sauAliases)){const idx=heads.findIndex(h=>aliases.includes(h));if(idx>=0)cols[field]=idx;}if(cols.ticket_number===undefined)throw new Error("Não encontrei a coluna Número do chamado ou Protocolo.");
+ const session=getMissionSession(),now=new Date().toISOString(),records=rows.slice(1).map(values=>{const get=(f:string)=>cols[f]===undefined?"":(values[cols[f]]||"").trim(),number=get("ticket_number");if(!number)return null;const source=Object.fromEntries(heads.map((h,i)=>[h||"coluna_"+(i+1),values[i]||""]));return{ticket_number:number,opened_at:sauDate(get("opened_at")),requester:get("requester")||null,unit:get("unit")||null,subject:get("subject")||get("description")||"Chamado "+number,description:get("description")||null,status:sauStatus(get("status")),priority:get("priority")||null,assigned_to:get("assigned_to")||null,finalized_at:sauDate(get("finalized_at")),source_data:source,imported_at:now,created_by:session.user?.id,updated_at:now};}).filter((x):x is NonNullable<typeof x>=>x!==null);
+ if(!records.length)throw new Error("Nenhuma linha com número de chamado foi encontrada.");
+ for(let i=0;i<records.length;i+=250){await missionRequest("sau_tickets?on_conflict=ticket_number",{method:"POST",headers:{Prefer:"resolution=merge-duplicates,return=minimal"},body:JSON.stringify(records.slice(i,i+250))});}
+ setNotice(records.length+" chamado(s) importado(s) ou atualizado(s). Protocolos repetidos foram atualizados sem duplicação.");setRefresh(v=>v+1);if(input)input.value="";
+ }catch(e){setError(e instanceof Error?e.message:"Não foi possível importar o CSV.");}finally{setImporting(false);}};
+ const counts={aberto:tickets.filter(t=>t.status==="aberto").length,pendente:tickets.filter(t=>t.status==="pendente").length,finalizado:tickets.filter(t=>t.status==="finalizado").length},visible=filter==="todos"?tickets:tickets.filter(t=>t.status===filter);
+ const dateLabel=(v:string|null)=>v?new Intl.DateTimeFormat("pt-BR",{dateStyle:"short",timeZone:"America/Recife"}).format(new Date(v)):"—";
+ return <section className="sau-module" aria-labelledby="sau-title">
+  <div className="sau-toolbar"><div><h2 id="sau-title">Acompanhamento de chamados SAU</h2><p>Importe a extração do SAU em CSV para atualizar os chamados da TECL.</p></div><button className="outline-button" type="button" disabled={loading} onClick={()=>setRefresh(v=>v+1)}><RefreshCw size={15}/> Atualizar painel</button></div>
+  <div className="sau-stats" aria-live="polite">
+   <button type="button" className={"sau-stat open "+(filter==="aberto"?"selected":"")} onClick={()=>setFilter(filter==="aberto"?"todos":"aberto")}><span>ABERTOS</span><strong>{loading?"—":counts.aberto}</strong><small>Chamados não concluídos</small></button>
+   <button type="button" className={"sau-stat pending "+(filter==="pendente"?"selected":"")} onClick={()=>setFilter(filter==="pendente"?"todos":"pendente")}><span>PENDENTES</span><strong>{loading?"—":counts.pendente}</strong><small>Aguardando providência</small></button>
+   <button type="button" className={"sau-stat done "+(filter==="finalizado"?"selected":"")} onClick={()=>setFilter(filter==="finalizado"?"todos":"finalizado")}><span>FINALIZADOS</span><strong>{loading?"—":counts.finalizado}</strong><small>Concluídos ou encerrados</small></button>
+  </div>
+  {canImport&&<form className="panel sau-import" onSubmit={importCsv}><div><h3><Database size={17}/> Importar / atualizar dados do SAU</h3><p>Selecione o CSV exportado do SAU. O número do chamado ou protocolo identifica cada registro.</p></div><div className="sau-import-controls"><input type="file" name="sau-csv" accept=".csv,text/csv" required aria-label="Arquivo CSV de chamados SAU"/><button className="primary-button" type="submit" disabled={importing}>{importing?"Importando...":"Importar CSV"}</button></div><small>Colunas reconhecidas: Número/Protocolo, Data de abertura, Solicitante, Unidade, Assunto, Descrição, Status, Prioridade, Responsável e Data de conclusão. CSV separado por vírgula ou ponto e vírgula, com cabeçalho.</small></form>}
+  {notice&&<div className="mission-success" role="status">{notice}</div>}{error&&<div className="auth-error mission-error" role="alert">{error}</div>}
+  <div className="sau-list-heading"><h3>{filter==="todos"?"Chamados importados":"Chamados — "+filter}</h3><span>{visible.length} registro(s)</span><button type="button" className="text-link" onClick={()=>setFilter("todos")}>Limpar filtro</button></div>
+  {loading?<div className="panel"><EmptyState title="Carregando chamados" description="Consultando os registros importados do SAU."/></div>:visible.length===0?<div className="panel"><EmptyState title="Nenhum chamado disponível" description={tickets.length===0?(canImport?"Importe um CSV do SAU para preencher o painel. Nenhum dado demonstrativo é exibido.":"Ainda não há chamados importados para consulta."):"Não há chamados nesta situação."}/></div>:<div className="sau-table-wrap"><table className="sau-table"><thead><tr><th>Protocolo</th><th>Assunto</th><th>Unidade / Solicitante</th><th>Abertura</th><th>Status</th><th>Responsável</th></tr></thead><tbody>{visible.map(t=><tr key={t.id}><td>{t.ticket_number}</td><td><b>{t.subject}</b>{t.description&&<small>{t.description}</small>}</td><td>{t.unit||"—"}<small>{t.requester||"—"}</small></td><td>{dateLabel(t.opened_at)}</td><td><span className={"sau-status "+t.status}>{t.status==="finalizado"?"Finalizado":t.status==="pendente"?"Pendente":"Aberto"}</span></td><td>{t.assigned_to||"—"}</td></tr>)}</tbody></table></div>}
+  {!canImport&&<p className="mission-readonly">Perfil de consulta: somente Gestor e Encarregado podem importar ou atualizar chamados.</p>}
+ </section>;
+}
+
 type Mission = {
   id: string;
   title: string;
@@ -828,6 +882,8 @@ export function Index() {
 
           {active === "Missões" ? (
             <MissionsModule role={identity.role} />
+          ) : active === "Chamados SAU" ? (
+            <SauModule role={identity.role} />
           ) : activeItem ? (
             <ModuleUnavailable item={activeItem} onBack={() => setActive(DASHBOARD_LABEL)} />
           ) : (
