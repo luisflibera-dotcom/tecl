@@ -254,7 +254,7 @@ async function missionRequest(path: string, init: RequestInit = {}) {
       apikey: SUPABASE_KEY,
       Authorization: `Bearer ${session.access_token}`,
       "Content-Type": "application/json",
-      ...(init.headers || {}),
+      ...((init.headers || {}) as Record<string, string>),
     },
   });
   if (!response.ok) {
