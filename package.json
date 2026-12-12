@@ -1,5 +1,7 @@
 {
-  "name": "tanstack_start_ts",
+  "name": "sgc-cindacta-iii",
+  "version": "0.2.0",
+  "description": "Sistema de Gestão da Climatização da Seção de Sistemas de Climatização (TECL) do CINDACTA III.",
   "private": true,
   "sideEffects": false,
   "type": "module",

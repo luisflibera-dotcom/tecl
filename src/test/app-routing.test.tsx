@@ -12,6 +12,8 @@ describe("App routing", () => {
 
     const matches = router.matchRoutes("/");
 
+    expect(matches.length).toBeGreaterThan(0);
+    expect(matches.at(-1)).toBeDefined();
     expect(matches.at(-1)?.routeId).not.toBe(rootRouteId);
   });
 });
