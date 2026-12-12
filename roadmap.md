@@ -10,3 +10,4 @@
 - [x] Não publicar na etapa de revisão.
 - [x] Revalidar lint, testes, build e diff antes da publicação autorizada.
 - [x] Solicitar a publicação da versão revisada no Lovable e informar o resultado.
+- [ ] Revalidar e repetir a publicação solicitada agora, confirmando o estado de produção.
