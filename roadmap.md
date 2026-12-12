@@ -9,4 +9,4 @@
 - [x] Reportar arquivos alterados e resultados efetivos de lint, testes e build.
 - [x] Não publicar na etapa de revisão.
 - [x] Revalidar lint, testes, build e diff antes da publicação autorizada.
-- [ ] Publicar a versão revisada no Lovable e informar o resultado.
+- [x] Solicitar a publicação da versão revisada no Lovable e informar o resultado.
