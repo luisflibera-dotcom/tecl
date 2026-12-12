@@ -7,4 +7,6 @@
 - [x] Executar lint, testes, build automático e validação desktop/móvel.
 - [x] Registrar limitações de inspeção de esquema/RLS e de login real.
 - [x] Reportar arquivos alterados e resultados efetivos de lint, testes e build.
-- [x] Não publicar nesta etapa.
+- [x] Não publicar na etapa de revisão.
+- [x] Revalidar lint, testes, build e diff antes da publicação autorizada.
+- [ ] Publicar a versão revisada no Lovable e informar o resultado.
