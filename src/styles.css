@@ -1830,3 +1830,38 @@ button:disabled {
   .mission-period { white-space:normal; }
   .mission-form-heading { align-items:flex-start; flex-direction:column; }
 }
+
+
+.sau-module{display:grid;gap:16px}
+.sau-toolbar{display:flex;justify-content:space-between;align-items:center;gap:14px}
+.sau-toolbar h2{font:600 18px "Exo 2",sans-serif;margin:0 0 5px}
+.sau-toolbar p{font-size:11px;color:var(--muted);margin:0;line-height:1.6}
+.sau-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:13px}
+.sau-stat{display:grid;gap:7px;text-align:left;padding:17px;border:1px solid var(--line);border-radius:9px;background:var(--panel);color:var(--text);cursor:pointer;transition:border-color .15s,transform .15s}
+.sau-stat:hover,.sau-stat.selected{border-color:var(--cyan);transform:translateY(-1px)}
+.sau-stat span{font:600 10px "Exo 2",sans-serif;letter-spacing:.1em;color:var(--muted)}
+.sau-stat strong{font:700 32px "Exo 2",sans-serif}
+.sau-stat small{font-size:10px;color:var(--muted)}
+.sau-stat.open strong{color:#e6a34a}.sau-stat.pending strong{color:#6da8ff}.sau-stat.done strong{color:#54c58b}
+.sau-import{display:grid;gap:13px}
+.sau-import h3{display:flex;align-items:center;gap:8px;font:600 14px "Exo 2",sans-serif;margin:0 0 6px}
+.sau-import h3 svg{color:var(--cyan)}
+.sau-import p,.sau-import>small{font-size:10px;line-height:1.6;color:var(--muted);margin:0}
+.sau-import-controls{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.sau-import-controls input{flex:1;min-width:220px;border:1px solid var(--line);border-radius:6px;padding:9px;background:var(--bg);color:var(--text);font-size:11px}
+.sau-list-heading{display:flex;align-items:center;gap:12px}
+.sau-list-heading h3{font:600 15px "Exo 2",sans-serif;margin:0}
+.sau-list-heading>span{font-size:10px;color:var(--muted);margin-left:auto}
+.sau-list-heading .text-link{padding:5px 0}
+.sau-table-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:9px;background:var(--panel)}
+.sau-table{width:100%;border-collapse:collapse;min-width:760px;text-align:left}
+.sau-table th{font:600 9px "Exo 2",sans-serif;letter-spacing:.07em;color:var(--muted);padding:12px;border-bottom:1px solid var(--line);white-space:nowrap}
+.sau-table td{padding:12px;border-bottom:1px solid var(--line);font-size:10px;vertical-align:top}
+.sau-table tr:last-child td{border-bottom:0}
+.sau-table td:first-child{font-weight:600;white-space:nowrap}
+.sau-table td small{display:block;color:var(--muted);font-size:9px;line-height:1.5;margin-top:4px;max-width:300px;white-space:normal}
+.sau-status{display:inline-block;padding:5px 7px;border-radius:4px;font-size:9px;white-space:nowrap}
+.sau-status.aberto{color:#e6a34a;background:rgba(230,163,74,.12)}
+.sau-status.pendente{color:#6da8ff;background:rgba(109,168,255,.12)}
+.sau-status.finalizado{color:#54c58b;background:rgba(84,197,139,.12)}
+@media(max-width:700px){.sau-toolbar{align-items:flex-start;flex-direction:column}.sau-stats{grid-template-columns:1fr}.sau-stat{grid-template-columns:1fr auto;align-items:center}.sau-stat small{grid-column:1/-1}.sau-import-controls{align-items:stretch;flex-direction:column}.sau-import-controls input{min-width:0;width:100%}.sau-import-controls button{width:100%;justify-content:center}}
