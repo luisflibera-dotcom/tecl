@@ -1786,3 +1786,47 @@ button:disabled {
     line-height: 1.6;
   }
 }
+
+
+.missions-module { display: grid; gap: 16px; }
+.missions-toolbar { display:flex; justify-content:space-between; align-items:center; gap:16px; }
+.missions-toolbar h2 { font:600 18px "Exo 2",sans-serif; margin:0 0 5px; }
+.missions-toolbar p { color:var(--muted); font-size:11px; margin:0; line-height:1.6; }
+.missions-actions { display:flex; gap:9px; flex-wrap:wrap; }
+.mission-add { min-height:38px; height:38px; font-size:10px; }
+.mission-form { display:grid; gap:18px; }
+.mission-form-heading { display:flex; align-items:baseline; justify-content:space-between; gap:12px; }
+.mission-form-heading h3 { margin:0; }
+.mission-form-heading span { color:var(--muted); font-size:9px; }
+.mission-form-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; }
+.mission-form-grid label { display:grid; gap:7px; color:var(--muted); font-size:10px; }
+.mission-form-grid input,.mission-form-grid textarea { width:100%; min-width:0; border:1px solid var(--line); border-radius:6px; background:var(--bg); color:var(--text); padding:10px 11px; font:11px Inter,system-ui,sans-serif; }
+.mission-form-grid input { min-height:40px; }
+.mission-form-grid textarea { resize:vertical; line-height:1.6; }
+.mission-form-grid input:focus,.mission-form-grid textarea:focus { outline:2px solid var(--cyan); outline-offset:1px; }
+.mission-wide { grid-column:1/-1; }
+.mission-form-actions { display:flex; justify-content:flex-end; gap:9px; }
+.mission-form-actions .primary-button { min-height:38px; }
+.mission-success { border:1px solid rgba(34,197,94,.3); background:rgba(34,197,94,.08); color:#70d99a; padding:11px 13px; border-radius:7px; font-size:11px; }
+.mission-error { margin:0; }
+.missions-list { display:grid; gap:12px; }
+.mission-card { display:grid; gap:8px; }
+.mission-card-top { display:flex; justify-content:space-between; align-items:flex-start; gap:12px; }
+.mission-card h3 { margin:7px 0 0; font:600 17px "Exo 2",sans-serif; }
+.mission-card p { color:var(--muted); font-size:11px; line-height:1.65; margin:0; white-space:pre-wrap; }
+.mission-status { display:inline-block; color:var(--cyan); background:rgba(0,61,110,.12); border-radius:4px; padding:5px 7px; font:9px "Exo 2",sans-serif; }
+.mission-period { color:var(--muted); font-size:10px; white-space:nowrap; }
+.mission-destination { color:var(--text)!important; font-weight:600; }
+.mission-detail { color:var(--muted); font-size:10px; line-height:1.6; }
+.mission-detail b { color:var(--text); }
+.mission-readonly { color:var(--muted); font-size:10px; margin:0; }
+@media(max-width:650px) {
+  .missions-toolbar { align-items:flex-start; flex-direction:column; }
+  .missions-actions { width:100%; }
+  .missions-actions button { flex:1; justify-content:center; }
+  .mission-form-grid { grid-template-columns:1fr; }
+  .mission-wide { grid-column:auto; }
+  .mission-card-top { flex-direction:column; }
+  .mission-period { white-space:normal; }
+  .mission-form-heading { align-items:flex-start; flex-direction:column; }
+}
