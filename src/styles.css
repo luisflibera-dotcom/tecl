@@ -1916,3 +1916,13 @@ button:disabled {
 .equipment-best-view .sau-toolbar{position:sticky;top:0;z-index:2;padding:12px 0;background:var(--background)}
 .equipment-best-view .equipment-tree-location{box-shadow:0 5px 20px rgba(0,0,0,.06)}
 @media(max-width:700px){.equipment-tree-toolbar{align-items:flex-start;flex-direction:column}.equipment-tree-leaf{align-items:flex-start;flex-direction:column}.equipment-tree-leaf>div:last-child{padding-left:2px}.equipment-tree-children{margin-left:12px;padding-left:9px}.equipment-tree-leaves{margin-left:10px;padding-left:9px}.equipment-tree-node{padding:10px}.equipment-tree-node>small{font-size:9px}.equipment-best-view{padding:12px}.equipment-best-view .sau-toolbar{position:static}}
+
+
+/* SAU 2026: prazo de resolução e listas separadas */
+.sau-stat.fast strong{color:#22a06b}
+.sau-resolved-fast{background:rgba(34,160,107,.11)}
+.sau-resolved-fast td{border-bottom-color:rgba(34,160,107,.2)}
+.sau-resolved-fast td:first-child{box-shadow:inset 3px 0 #22a06b}
+.sau-fast-badge{display:inline-flex;align-items:center;padding:5px 8px;border-radius:5px;background:rgba(34,160,107,.15);color:#168653;font-size:9px;font-weight:700;white-space:nowrap}
+.theme-dark .sau-fast-badge{color:#75e0a9}
+.theme-dark .sau-resolved-fast{background:rgba(34,160,107,.13)}
